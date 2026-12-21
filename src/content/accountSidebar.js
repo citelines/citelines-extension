@@ -2,7 +2,7 @@
 
 import * as state from './state.js';
 import { api, authManager, LoginUI, connectYouTubeChannel } from './globals.js';
-import { escapeHtml, getInitials } from './utils.js';
+import { escapeHtml, getInitials, getWatchUrl, isEmbed, getButtonHost } from './utils.js';
 import { isCreatorMode, updateCreatorMode } from './creatorMode.js';
 import { refreshMarkerColors, renderMarkers } from './markers.js';
 import { fetchAllAnnotations } from './fetchAnnotations.js';
@@ -26,6 +26,12 @@ export function updateLoginButton() {
     state.loginButton.title = 'Sign in or create account';
   }
 
+  if (isEmbed()) {
+    state.loginButton.title = authManager.isLoggedIn()
+      ? `Signed in as ${authManager.getCurrentUser().displayName} - open My Dashboard`
+      : 'Sign in on YouTube (opens in a new tab)';
+  }
+
   if (sidebarWasOpen) state.loginButton.classList.add('sidebar-open');
 }
 
@@ -33,7 +39,7 @@ export function updateLoginButton() {
 export function createLoginButton() {
   if (state.loginButton) return;
 
-  const playerContainer = document.querySelector('#movie_player');
+  const playerContainer = getButtonHost();
   if (!playerContainer) return;
 
   const btn = document.createElement('button');
@@ -311,6 +317,15 @@ export function toggleAccountSidebar() {
 
 // Handle login button click — always opens the account sidebar
 function handleLoginButtonClick() {
+  // Never show a sign-in form inside a frame on another site
+  if (isEmbed()) {
+    let url = 'https://www.citelines.org/my-dashboard';
+    if (!authManager.isLoggedIn()) {
+      url = getWatchUrl();
+    }
+    window.open(url, '_blank', 'noopener');
+    return;
+  }
   toggleAccountSidebar();
 }
 

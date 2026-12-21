@@ -14,6 +14,7 @@ class AnalyticsTracker {
   }
 
   track(eventType, metadata = {}) {
+    if (window.location.pathname.startsWith('/embed/')) metadata = { ...metadata, embed: true };
     this.queue.push({
       event_type: eventType,
       video_id: metadata.videoId || null,

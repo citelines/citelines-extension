@@ -5,6 +5,7 @@ import { api } from './globals.js';
 import { getAnnotationsStorageKey } from './storage.js';
 import { getVideoChannelId, updateCreatorMode } from './creatorMode.js';
 import { renderMarkers } from './markers.js';
+import { isEmbed } from './utils.js';
 
 // Fetch all annotations from all users for current video.
 export async function fetchAllAnnotations(videoId) {
@@ -28,6 +29,8 @@ export async function fetchAllAnnotations(videoId) {
 
       const isOwn = share.isOwner || false;
       const isBookmarkShare = isOwn && share.isPublic === false;
+      // No bookmarks in embeds: private notes stay off other people's websites
+      if (isBookmarkShare && isEmbed()) continue;
 
       if (isBookmarkShare && !foundBookmarkShareId) {
         foundBookmarkShareId = share.shareToken;

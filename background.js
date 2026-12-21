@@ -21,7 +21,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'GET_CHANNEL_ID') {
     chrome.scripting.executeScript({
-      target: { tabId: sender.tab.id },
+      // Target the asking frame: in an embed, the top frame is another site
+      target: { tabId: sender.tab.id, frameIds: [sender.frameId] },
       world: 'MAIN',
       func: () => {
         try {

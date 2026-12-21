@@ -2,7 +2,7 @@
 
 import * as state from './state.js';
 import { api, authManager, analytics } from './globals.js';
-import { getVideoId } from './utils.js';
+import { getVideoId, isEmbed, getButtonHost } from './utils.js';
 import { getVideoChannelId, updateCreatorMode } from './creatorMode.js';
 import { loadAnnotations } from './storage.js';
 import { createMarkersContainer } from './markers.js';
@@ -20,16 +20,24 @@ export { fetchAllAnnotations };
 function createAddButton() {
   if (state.addButton) return;
 
-  const playerContainer = document.querySelector('#movie_player');
+  const playerContainer = getButtonHost();
   if (!playerContainer) return;
 
   const btn = document.createElement('button');
   btn.className = 'yt-annotator-add-btn';
   btn.innerHTML = '+';
   btn.title = 'Add annotation at current time';
+  if (isEmbed()) {
+    // The native title tooltip doesn't show here, so CSS draws one from data-tooltip
+    btn.removeAttribute('title');
+    btn.dataset.tooltip = 'Lite version - full features on YouTube';
+    btn.setAttribute('aria-label', btn.dataset.tooltip);
+    btn.setAttribute('aria-disabled', 'true');
+  }
 
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (isEmbed()) return;
     const video = document.querySelector('video');
     if (video) {
       showCreatePopup(video.currentTime, video);
@@ -76,7 +84,7 @@ async function initialize() {
 
   api.setAuthManager(authManager);
   updateLoginButton();
-  checkExpiryWarning();
+  if (!isEmbed()) checkExpiryWarning();
   if (authReady.status === 'rejected') {
     console.error('[Auth] Failed to initialize:', authReady.reason);
   }
@@ -230,6 +238,10 @@ document.addEventListener('keydown', (e) => {
   }
 }, true);
 
-// Start
-waitForPlayer();
-handleNavigation();
+// Start. Studio's own preview may use an embed player; the Studio bundle covers that page.
+const insideStudio = Array.from(window.location.ancestorOrigins || []).includes('https://studio.youtube.com');
+if (!(isEmbed() && insideStudio)) {
+  if (isEmbed()) document.documentElement.classList.add('citelines-embed');
+  waitForPlayer();
+  handleNavigation();
+}

@@ -112,9 +112,41 @@
   var showImportModal = window.showImportModal;
 
   // src/content/utils.js
+  function isEmbed() {
+    return window.location.pathname.startsWith("/embed/");
+  }
+  function getButtonHost() {
+    if (!isEmbed()) return document.querySelector("#movie_player");
+    return document.querySelector(".citelines-timeline .citelines-right");
+  }
+  function getPanelHost() {
+    return isEmbed() ? document.documentElement : document.querySelector("#movie_player");
+  }
   function getVideoId() {
+    if (isEmbed()) {
+      const id = window.location.pathname.split("/")[2];
+      return /^[\w-]{11}$/.test(id) && id !== "videoseries" ? id : null;
+    }
     const urlParams = new URLSearchParams(window.location.search);
     return urlParams.get("v");
+  }
+  function getWatchUrl() {
+    const time = Math.floor(document.querySelector("video")?.currentTime || 0);
+    return `https://www.youtube.com/watch?v=${getVideoId()}&t=${time}s`;
+  }
+  function createLiteNote() {
+    const link = document.createElement("a");
+    link.className = "citelines-lite-note";
+    link.textContent = "Lite version \xB7 Full features on YouTube \u2197";
+    link.title = "You're viewing the Lite version of Citelines in an embedded video. Visit the video's YouTube page for full Citelines features.";
+    link.href = getWatchUrl();
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.addEventListener("click", (e) => {
+      e.stopPropagation();
+      link.href = getWatchUrl();
+    });
+    return link;
   }
   function formatTime(seconds) {
     const hrs = Math.floor(seconds / 3600);
@@ -567,6 +599,7 @@
     return false;
   }
   function getEffectiveTheme() {
+    if (window.location.pathname.startsWith("/embed/")) return "dark";
     if (currentPref === "light" || currentPref === "dark") return currentPref;
     return isYouTubeDark() ? "dark" : "light";
   }
@@ -636,6 +669,7 @@
     if (popupTop < padding) {
       popupTop = markerRect.bottom + 8;
     }
+    popupTop = Math.max(padding, Math.min(popupTop, window.innerHeight - popupHeight - padding));
     popup.style.left = `${popupLeft}px`;
     popup.style.top = `${popupTop}px`;
   }
@@ -658,7 +692,7 @@
   }
   function showAnnotationPopup(annotation, video, isShared = false, markerEl = null) {
     closePopup();
-    const popupContainer = document.body;
+    const popupContainer = isEmbed() ? document.documentElement : document.body;
     if (!popupContainer) return;
     const popup = document.createElement("div");
     popup.className = "yt-annotator-popup";
@@ -853,7 +887,7 @@
       setTimeout(() => document.addEventListener("click", closeMenu, true), 0);
     });
     const badgeElement = popup.querySelector(".yt-annotator-popup-header span");
-    if (badgeElement && annotation.creatorUserId) {
+    if (badgeElement && annotation.creatorUserId && !isEmbed()) {
       badgeElement.style.cursor = "pointer";
       badgeElement.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1011,7 +1045,7 @@
   var sidebarTab = "citations";
   function createSidebarButton() {
     if (sidebarButton) return;
-    const playerContainer = document.querySelector("#movie_player");
+    const playerContainer = getButtonHost();
     if (!playerContainer) return;
     const btn = document.createElement("button");
     btn.className = "yt-annotator-sidebar-btn";
@@ -1052,7 +1086,7 @@
   function createSidebar() {
     if (sidebar) return;
     sidebarTab = "citations";
-    const playerContainer = document.querySelector("#movie_player");
+    const playerContainer = getPanelHost();
     if (!playerContainer) return;
     const sb = document.createElement("div");
     sb.className = "yt-annotator-sidebar";
@@ -1075,6 +1109,9 @@
     <div class="yt-annotator-sidebar-count"></div>
     <div class="yt-annotator-sidebar-content"></div>
   `;
+    if (isEmbed()) {
+      sb.querySelector(".yt-annotator-sidebar-header h3").after(createLiteNote());
+    }
     sb.querySelector(".yt-annotator-sidebar-close").addEventListener("click", (e) => {
       e.stopPropagation();
       toggleSidebar();
@@ -1107,6 +1144,13 @@
     if (!sidebar) return;
     const contentDiv = sidebar.querySelector(".yt-annotator-sidebar-content");
     const countDiv = sidebar.querySelector(".yt-annotator-sidebar-count");
+    const bookmarksTab = sidebar.querySelector('[data-tab="bookmarks"]');
+    const loggedIn = authManager.isLoggedIn();
+    bookmarksTab.classList.toggle("disabled", !loggedIn);
+    if (!loggedIn && sidebarTab === "bookmarks") {
+      sidebar.querySelector('[data-tab="citations"]').click();
+      return;
+    }
     let filtered;
     if (sidebarTab === "bookmarks") {
       filtered = sharedAnnotations.filter((a) => a.isBookmark);
@@ -1123,7 +1167,7 @@
       }
     }
     filtered = [...filtered].sort((a, b) => a.timestamp - b.timestamp);
-    const label = sidebarTab === "bookmarks" ? "bookmark" : "annotation";
+    const label = sidebarTab === "bookmarks" ? "bookmark" : isEmbed() ? "citation" : "annotation";
     countDiv.textContent = `${filtered.length} ${label}${filtered.length !== 1 ? "s" : ""}`;
     if (filtered.length === 0) {
       contentDiv.innerHTML = '<div class="yt-annotator-sidebar-empty">No annotations yet</div>';
@@ -1171,7 +1215,7 @@
     contentDiv.querySelectorAll(".yt-annotator-sidebar-item").forEach((item, index) => {
       const annotation = filtered[index];
       item.addEventListener("click", (e) => {
-        if (e.target.classList.contains("yt-annotator-sidebar-badge") || e.target.classList.contains("yt-annotator-actions-btn")) {
+        if (e.target.classList.contains("yt-annotator-sidebar-badge") && !isEmbed() || e.target.classList.contains("yt-annotator-actions-btn")) {
           return;
         }
         e.stopPropagation();
@@ -1182,7 +1226,7 @@
         }
       });
       const badge = item.querySelector(".yt-annotator-sidebar-badge");
-      if (badge && annotation.creatorUserId) {
+      if (badge && annotation.creatorUserId && !isEmbed()) {
         badge.addEventListener("click", (e) => {
           e.stopPropagation();
           const userProfileUI = new UserProfileUI();
@@ -1283,6 +1327,23 @@
     if (annotation.text) return annotation.text;
     return "Note";
   }
+  function keepTooltipInFrame(marker) {
+    if (!isEmbed()) return;
+    marker.addEventListener("mouseenter", () => {
+      const tooltip = marker.querySelector(".citelines-marker-tooltip");
+      const arrows = tooltip.querySelectorAll('[class*="tooltip-arrow"]');
+      tooltip.style.marginLeft = "0px";
+      const rect = tooltip.getBoundingClientRect();
+      const edge = 4;
+      let shift = 0;
+      if (rect.left < edge) shift = edge - rect.left;
+      else if (rect.right > window.innerWidth - edge) shift = window.innerWidth - edge - rect.right;
+      tooltip.style.marginLeft = `${shift}px`;
+      arrows.forEach((arrow) => {
+        arrow.style.marginLeft = `${-shift}px`;
+      });
+    });
+  }
   function refreshMarkerColors() {
     const currentUserId = authManager.getCurrentUser()?.id || null;
     setSharedAnnotations(sharedAnnotations.map((ann) => ({
@@ -1333,6 +1394,10 @@
     if (!tracksContainer) return;
     tracksContainer.innerHTML = "";
     citationTimeline.style.display = "";
+    if (isEmbed() && annotations2.length === 0) {
+      citationTimeline.style.display = "none";
+      return;
+    }
     if (annotations2.length === 0) {
       if (countEl) countEl.textContent = "0 citations";
       return;
@@ -1367,6 +1432,7 @@
           if (typeof analytics !== "undefined") analytics.track("citation_clicked", { videoId: currentVideoId, source: "marker" });
           showAnnotationPopup(ann, video, !ann.isOwn, marker);
         });
+        keepTooltipInFrame(marker);
         laneEl.appendChild(marker);
       }
       const labelEl = document.createElement("div");
@@ -1418,6 +1484,7 @@
           e.stopPropagation();
           showAnnotationPopup(ann, video, false, marker);
         });
+        keepTooltipInFrame(marker);
         bookmarkLane.appendChild(marker);
       }
       const bookmarkLabel = document.createElement("div");
@@ -1503,6 +1570,10 @@
       </div>
     </div>
   `;
+    if (isEmbed()) {
+      const title = timeline.querySelector(".citelines-title");
+      title.replaceChildren(title.querySelector(".citelines-logo"), createLiteNote());
+    }
     function insertTimeline() {
       const below = document.querySelector("#below");
       if (below && below.parentNode) {
@@ -1512,7 +1583,15 @@
       }
       return false;
     }
-    if (!insertTimeline()) {
+    if (isEmbed()) {
+      ["click", "dblclick", "mousedown"].forEach((type) => timeline.addEventListener(type, (e) => e.stopPropagation()));
+      document.documentElement.appendChild(timeline);
+      setCitationTimeline(timeline);
+      new ResizeObserver(() => {
+        document.documentElement.style.setProperty("--citelines-strip", `${timeline.offsetHeight}px`);
+        window.dispatchEvent(new Event("resize"));
+      }).observe(timeline);
+    } else if (!insertTimeline()) {
       const observer = new MutationObserver(() => {
         if (insertTimeline()) {
           observer.disconnect();
@@ -1554,6 +1633,7 @@
         if (!share.annotations || !Array.isArray(share.annotations)) continue;
         const isOwn = share.isOwner || false;
         const isBookmarkShare = isOwn && share.isPublic === false;
+        if (isBookmarkShare && isEmbed()) continue;
         if (isBookmarkShare && !foundBookmarkShareId) {
           foundBookmarkShareId = share.shareToken;
           const nonDeletedBookmarks = share.annotations.filter((ann) => !ann.deleted_at);
@@ -1918,11 +1998,14 @@
       loginButton.innerHTML = "\u{1F464}";
       loginButton.title = "Sign in or create account";
     }
+    if (isEmbed()) {
+      loginButton.title = authManager.isLoggedIn() ? `Signed in as ${authManager.getCurrentUser().displayName} - open My Dashboard` : "Sign in on YouTube (opens in a new tab)";
+    }
     if (sidebarWasOpen) loginButton.classList.add("sidebar-open");
   }
   function createLoginButton() {
     if (loginButton) return;
-    const playerContainer = document.querySelector("#movie_player");
+    const playerContainer = getButtonHost();
     if (!playerContainer) return;
     const btn = document.createElement("button");
     btn.className = "yt-annotator-user-badge";
@@ -2154,6 +2237,14 @@
     }
   }
   function handleLoginButtonClick() {
+    if (isEmbed()) {
+      let url = "https://www.citelines.org/my-dashboard";
+      if (!authManager.isLoggedIn()) {
+        url = getWatchUrl();
+      }
+      window.open(url, "_blank", "noopener");
+      return;
+    }
     toggleAccountSidebar();
   }
   async function handleLoginSuccess() {
@@ -2204,14 +2295,21 @@
   // src/content/main.js
   function createAddButton() {
     if (addButton) return;
-    const playerContainer = document.querySelector("#movie_player");
+    const playerContainer = getButtonHost();
     if (!playerContainer) return;
     const btn = document.createElement("button");
     btn.className = "yt-annotator-add-btn";
     btn.innerHTML = "+";
     btn.title = "Add annotation at current time";
+    if (isEmbed()) {
+      btn.removeAttribute("title");
+      btn.dataset.tooltip = "Lite version - full features on YouTube";
+      btn.setAttribute("aria-label", btn.dataset.tooltip);
+      btn.setAttribute("aria-disabled", "true");
+    }
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (isEmbed()) return;
       const video = document.querySelector("video");
       if (video) {
         showCreatePopup(video.currentTime, video);
@@ -2250,7 +2348,7 @@
     }
     api.setAuthManager(authManager);
     updateLoginButton();
-    checkExpiryWarning();
+    if (!isEmbed()) checkExpiryWarning();
     if (authReady.status === "rejected") {
       console.error("[Auth] Failed to initialize:", authReady.reason);
     }
@@ -2379,6 +2477,10 @@
       closePopup();
     }
   }, true);
-  waitForPlayer();
-  handleNavigation();
+  var insideStudio = Array.from(window.location.ancestorOrigins || []).includes("https://studio.youtube.com");
+  if (!(isEmbed() && insideStudio)) {
+    if (isEmbed()) document.documentElement.classList.add("citelines-embed");
+    waitForPlayer();
+    handleNavigation();
+  }
 })();

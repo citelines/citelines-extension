@@ -2,7 +2,7 @@
 
 import * as state from './state.js';
 import { authManager, analytics } from './globals.js';
-import { formatTime, escapeHtml } from './utils.js';
+import { formatTime, escapeHtml, isEmbed, createLiteNote } from './utils.js';
 import { showAnnotationPopup } from './popup.js';
 import { updateSidebarContent } from './annotationsSidebar.js';
 
@@ -40,6 +40,24 @@ function getTooltipSource(annotation) {
   if (c?.url) return c.url;
   if (annotation.text) return annotation.text;
   return 'Note';
+}
+
+// Nothing can draw outside an embed's frame, so slide a tooltip near either edge
+// back inside it, leaving its arrow pointing at the marker
+function keepTooltipInFrame(marker) {
+  if (!isEmbed()) return;
+  marker.addEventListener('mouseenter', () => {
+    const tooltip = marker.querySelector('.citelines-marker-tooltip');
+    const arrows = tooltip.querySelectorAll('[class*="tooltip-arrow"]');
+    tooltip.style.marginLeft = '0px';
+    const rect = tooltip.getBoundingClientRect();
+    const edge = 4;
+    let shift = 0;
+    if (rect.left < edge) shift = edge - rect.left;
+    else if (rect.right > window.innerWidth - edge) shift = window.innerWidth - edge - rect.right;
+    tooltip.style.marginLeft = `${shift}px`;
+    arrows.forEach(arrow => { arrow.style.marginLeft = `${-shift}px`; });
+  });
 }
 
 // Instantly update isOwn on cached annotations and re-render markers
@@ -110,6 +128,12 @@ export function renderMarkers() {
   tracksContainer.innerHTML = '';
   state.citationTimeline.style.display = '';
 
+  // Embeds can't add citations, so with none to show, leave the player untouched
+  if (isEmbed() && annotations.length === 0) {
+    state.citationTimeline.style.display = 'none';
+    return;
+  }
+
   // If no annotations, show timeline header with empty state
   if (annotations.length === 0) {
     if (countEl) countEl.textContent = '0 citations';
@@ -163,6 +187,7 @@ export function renderMarkers() {
         showAnnotationPopup(ann, video, !ann.isOwn, marker);
       });
 
+      keepTooltipInFrame(marker);
       laneEl.appendChild(marker);
     }
 
@@ -236,6 +261,7 @@ export function renderMarkers() {
         showAnnotationPopup(ann, video, false, marker);
       });
 
+      keepTooltipInFrame(marker);
       bookmarkLane.appendChild(marker);
     }
 
@@ -347,6 +373,12 @@ export function createMarkersContainer() {
     </div>
   `;
 
+  // Embeds swap the "Citations" label for a note linking to the full version
+  if (isEmbed()) {
+    const title = timeline.querySelector('.citelines-title');
+    title.replaceChildren(title.querySelector('.citelines-logo'), createLiteNote());
+  }
+
   // Insert between the player and the video info (#below)
   // #below may not exist yet on initial load, so wait for it
   function insertTimeline() {
@@ -359,7 +391,17 @@ export function createMarkersContainer() {
     return false;
   }
 
-  if (!insertTimeline()) {
+  if (isEmbed()) {
+    // No page content below the player in an embed, and the frame can't grow, so
+    // shrink the player page and put the timeline in the strip underneath it
+    ['click', 'dblclick', 'mousedown'].forEach(type => timeline.addEventListener(type, e => e.stopPropagation()));
+    document.documentElement.appendChild(timeline);
+    state.setCitationTimeline(timeline);
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--citelines-strip', `${timeline.offsetHeight}px`);
+      window.dispatchEvent(new Event('resize')); // the player re-fits its video on resize
+    }).observe(timeline);
+  } else if (!insertTimeline()) {
     // Wait for #below to appear
     const observer = new MutationObserver(() => {
       if (insertTimeline()) {

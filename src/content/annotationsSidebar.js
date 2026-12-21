@@ -2,7 +2,7 @@
 
 import * as state from './state.js';
 import { analytics, UserProfileUI } from './globals.js';
-import { escapeHtml, formatTime } from './utils.js';
+import { escapeHtml, formatTime, getButtonHost, getPanelHost, isEmbed, createLiteNote } from './utils.js';
 import { isCreatorMode } from './creatorMode.js';
 import { showAnnotationPopup, enterEditMode, handleDeleteAnnotation, closePopup } from './popup.js';
 import { showReportModal, handleSuggestAction } from './modals.js';
@@ -14,7 +14,7 @@ let sidebarTab = 'citations'; // 'citations' or 'bookmarks'
 export function createSidebarButton() {
   if (state.sidebarButton) return;
 
-  const playerContainer = document.querySelector('#movie_player');
+  const playerContainer = getButtonHost();
   if (!playerContainer) return;
 
   const btn = document.createElement('button');
@@ -67,7 +67,7 @@ function createSidebar() {
   if (state.sidebar) return;
   sidebarTab = 'citations';
 
-  const playerContainer = document.querySelector('#movie_player');
+  const playerContainer = getPanelHost();
   if (!playerContainer) return;
 
   const sb = document.createElement('div');
@@ -93,6 +93,10 @@ function createSidebar() {
     <div class="yt-annotator-sidebar-count"></div>
     <div class="yt-annotator-sidebar-content"></div>
   `;
+
+  if (isEmbed()) {
+    sb.querySelector('.yt-annotator-sidebar-header h3').after(createLiteNote());
+  }
 
   sb.querySelector('.yt-annotator-sidebar-close').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -136,6 +140,15 @@ export function updateSidebarContent() {
   const contentDiv = state.sidebar.querySelector('.yt-annotator-sidebar-content');
   const countDiv = state.sidebar.querySelector('.yt-annotator-sidebar-count');
 
+  // Sign-in can change after the sidebar is built, so re-check the Bookmarks tab each time
+  const bookmarksTab = state.sidebar.querySelector('[data-tab="bookmarks"]');
+  const loggedIn = authManager.isLoggedIn();
+  bookmarksTab.classList.toggle('disabled', !loggedIn);
+  if (!loggedIn && sidebarTab === 'bookmarks') {
+    state.sidebar.querySelector('[data-tab="citations"]').click();
+    return;
+  }
+
   let filtered;
   if (sidebarTab === 'bookmarks') {
     filtered = state.sharedAnnotations.filter(a => a.isBookmark);
@@ -155,7 +168,7 @@ export function updateSidebarContent() {
 
   filtered = [...filtered].sort((a, b) => a.timestamp - b.timestamp);
 
-  const label = sidebarTab === 'bookmarks' ? 'bookmark' : 'annotation';
+  const label = sidebarTab === 'bookmarks' ? 'bookmark' : isEmbed() ? 'citation' : 'annotation';
   countDiv.textContent = `${filtered.length} ${label}${filtered.length !== 1 ? 's' : ''}`;
 
   if (filtered.length === 0) {
@@ -216,7 +229,7 @@ export function updateSidebarContent() {
     const annotation = filtered[index];
 
     item.addEventListener('click', (e) => {
-      if (e.target.classList.contains('yt-annotator-sidebar-badge') ||
+      if ((e.target.classList.contains('yt-annotator-sidebar-badge') && !isEmbed()) ||
           e.target.classList.contains('yt-annotator-actions-btn')) {
         return;
       }
@@ -229,7 +242,7 @@ export function updateSidebarContent() {
     });
 
     const badge = item.querySelector('.yt-annotator-sidebar-badge');
-    if (badge && annotation.creatorUserId) {
+    if (badge && annotation.creatorUserId && !isEmbed()) {
       badge.addEventListener('click', (e) => {
         e.stopPropagation();
         const userProfileUI = new UserProfileUI();

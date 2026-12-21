@@ -4,7 +4,7 @@ import * as state from './state.js';
 import { api, authManager, UserProfileUI, analytics } from './globals.js';
 import { escapeHtml, formatTime, formatCreationTime, formatCitation } from './utils.js';
 import { getFieldsForCitation, buildFieldEditorHTML, wireFieldEditorToggle, collectFieldChanges } from './citationFields.js';
-import { getVideoId } from './utils.js';
+import { getVideoId, isEmbed } from './utils.js';
 import { getAnnotationsStorageKey } from './storage.js';
 import { fetchAllAnnotations } from './fetchAnnotations.js';
 import { renderMarkers } from './markers.js';
@@ -46,6 +46,8 @@ function positionPopupNearMarker(popup, markerEl) {
   if (popupTop < padding) {
     popupTop = markerRect.bottom + 8;
   }
+  // Keep it on screen when neither side has room (small embedded players)
+  popupTop = Math.max(padding, Math.min(popupTop, window.innerHeight - popupHeight - padding));
 
   popup.style.left = `${popupLeft}px`;
   popup.style.top = `${popupTop}px`;
@@ -81,7 +83,8 @@ export function showAnnotationPopup(annotation, video, isShared = false, markerE
   closePopup();
 
   // Append popup to document.body with fixed positioning to avoid overflow clipping
-  const popupContainer = document.body;
+  // In an embed, <body> is shrunk to make room for the timeline, so stay outside it
+  const popupContainer = isEmbed() ? document.documentElement : document.body;
   if (!popupContainer) return;
 
   const popup = document.createElement('div');
@@ -308,7 +311,8 @@ export function showAnnotationPopup(annotation, video, isShared = false, markerE
 
   // Badge click handler - show user profile
   const badgeElement = popup.querySelector('.yt-annotator-popup-header span');
-  if (badgeElement && annotation.creatorUserId) {
+  // The profile modal does not fit inside an embedded player
+  if (badgeElement && annotation.creatorUserId && !isEmbed()) {
     badgeElement.style.cursor = 'pointer';
     badgeElement.addEventListener('click', (e) => {
       e.stopPropagation();

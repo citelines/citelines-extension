@@ -16,6 +16,8 @@ function isYouTubeDark() {
 
 // Get the effective theme based on preference and YouTube's theme
 function getEffectiveTheme() {
+  // The embedded player is always dark
+  if (window.location.pathname.startsWith('/embed/')) return 'dark';
   if (currentPref === 'light' || currentPref === 'dark') return currentPref;
   // Auto: match YouTube's theme
   return isYouTubeDark() ? 'dark' : 'light';

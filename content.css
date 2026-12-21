@@ -587,6 +587,8 @@ a.yt-annotator-citation-title:hover {
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 3px;
+  margin-left: auto; /* sit at the right of the card, beside the actions menu */
+  margin-right: 4px;
 }
 
 .yt-annotator-sidebar-badge.own {
@@ -2764,3 +2766,169 @@ a.yt-annotator-citation-title:hover {
   background: #0497a6;
   color: #fff;
 }
+
+/* ---- Embedded player (read-only) ---- */
+
+/* Shrink YouTube's page to leave a strip for the timeline. The transform keeps
+   fixed-position player controls inside the shrunken area. */
+html.citelines-embed {
+  height: 100% !important;
+  overflow: hidden !important;
+  background: #000;
+}
+
+html.citelines-embed > body {
+  height: calc(100% - var(--citelines-strip, 0px)) !important;
+  min-height: 0 !important;
+  position: relative !important;
+  overflow: hidden !important;
+  transform: translateZ(0);
+}
+
+.citelines-embed .citelines-timeline {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  border-radius: 0;
+  border-width: 1px 0 0;
+}
+
+.citelines-embed .citelines-timeline-header { padding: 3px 10px; }
+.citelines-embed .citelines-right { display: flex; align-items: center; gap: 6px; }
+.citelines-embed .citelines-track-lane { height: 10px; }
+.citelines-embed .citelines-marker { top: 1px; bottom: 1px; }
+.citelines-embed .citelines-legend { display: none; }
+.citelines-embed .yt-annotator-sidebar-tabs { display: none; }
+
+/* Lite-version note beside the logo; truncates on narrow players */
+.citelines-embed .citelines-timeline-header { gap: 10px; }
+.citelines-embed .citelines-title { min-width: 0; gap: 8px; }
+.citelines-embed .citelines-logo { flex-shrink: 0; }
+.citelines-embed .citelines-right { flex-shrink: 0; }
+.citelines-embed .yt-annotator-sidebar-header { gap: 6px; }
+.citelines-embed .yt-annotator-sidebar-header .citelines-lite-note {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  font-size: 9px;
+  line-height: 1.25;
+}
+
+.citelines-embed .citelines-lite-note {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #aaa;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  text-decoration: underline;
+}
+.citelines-embed .citelines-lite-note:hover { color: #fff; }
+
+/* Type labels sit in a left gutter, beside their row, to save height */
+.citelines-embed .citelines-tracks { margin: 0 10px 8px 82px; }
+.citelines-embed .citelines-track-label {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+  padding: 0;
+  line-height: 10px;
+  white-space: nowrap;
+  color: #888;
+}
+
+.citelines-embed .citelines-marker-tooltip {
+  box-sizing: border-box;
+  max-width: min(300px, calc(100vw - 8px));
+}
+.citelines-embed .citelines-marker-tooltip-source { min-width: 0; }
+.citelines-embed .yt-annotator-sidebar-badge { cursor: inherit; }
+
+/* Buttons sit in the timeline header instead of floating over the video */
+.citelines-embed .citelines-timeline button[class^="yt-annotator-"] {
+  position: static;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  padding: 0;
+}
+
+.citelines-embed .citelines-timeline .yt-annotator-add-btn {
+  background: #666;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+  color: #bbb;
+}
+
+.citelines-embed .citelines-timeline button.yt-annotator-add-btn {
+  position: relative; /* anchors the tooltip */
+  inset: auto;        /* cancels the floating-button offsets used on youtube.com */
+}
+
+.citelines-embed .yt-annotator-add-btn:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: -60px; /* the two buttons to the right leave room for this */
+  background: #282828;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  padding: 5px 8px;
+  color: #ddd;
+  font: 400 11px 'Roboto', Arial, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Hide everything that writes: edit, delete, report, suggest */
+.citelines-embed .yt-annotator-actions-btn,
+.citelines-embed .yt-annotator-popup [data-action="suggest"],
+.citelines-embed .yt-annotator-suggestion-badge {
+  display: none;
+}
+
+/* The popup cannot extend past the iframe, so let it scroll */
+.citelines-embed .yt-annotator-popup {
+  box-sizing: border-box;
+  max-width: min(400px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+.citelines-embed .yt-annotator-sidebar {
+  position: fixed;
+  width: min(220px, 85%);
+  font-family: 'Roboto', Arial, sans-serif;
+}
+
+/* Compact bibliography, so the narrow pane leaves most of the video visible */
+.citelines-embed .yt-annotator-sidebar-header { padding: 6px 8px; }
+.citelines-embed .yt-annotator-sidebar-header h3 { font-size: 13px; }
+.citelines-embed .yt-annotator-sidebar-close { width: 20px; height: 20px; font-size: 18px; }
+.citelines-embed .yt-annotator-sidebar-tab { padding: 5px 4px; font-size: 11px; }
+.citelines-embed .yt-annotator-sidebar-filters { gap: 3px; padding: 6px; }
+.citelines-embed .yt-annotator-filter-btn { min-width: 0; padding: 3px 2px; font-size: 10px; }
+.citelines-embed .yt-annotator-sidebar-count { padding: 3px 8px; font-size: 10px; }
+.citelines-embed .yt-annotator-sidebar-content { padding: 5px; }
+.citelines-embed .yt-annotator-sidebar-content::-webkit-scrollbar { width: 5px; }
+.citelines-embed .yt-annotator-sidebar-item { padding: 6px 7px; margin-bottom: 5px; }
+.citelines-embed .yt-annotator-sidebar-item-header { gap: 6px; margin-bottom: 3px; }
+.citelines-embed .yt-annotator-sidebar-time { font-size: 11px; }
+.citelines-embed .yt-annotator-sidebar-badge {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  padding: 1px 4px;
+}
+.citelines-embed .yt-annotator-sidebar-citation { font-size: 11px; gap: 4px; margin-bottom: 2px; }
+.citelines-embed .yt-annotator-sidebar-text { font-size: 11px; line-height: 1.3; }
+.citelines-embed .yt-annotator-sidebar-citation,
+.citelines-embed .yt-annotator-sidebar-text { overflow-wrap: anywhere; }
+.citelines-embed .yt-annotator-sidebar-empty { padding: 16px 8px; font-size: 11px; }

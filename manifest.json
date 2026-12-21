@@ -24,6 +24,14 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
+      "exclude_matches": ["https://www.youtube.com/embed/*"],
+      "js": ["api.js", "auth.js", "youtubeAuth.js", "loginUI.js", "userProfileUI.js", "shareUI.js", "analytics.js", "content.bundle.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.youtube.com/embed/*"],
+      "all_frames": true,
       "js": ["api.js", "auth.js", "youtubeAuth.js", "loginUI.js", "userProfileUI.js", "shareUI.js", "analytics.js", "content.bundle.js"],
       "css": ["content.css"],
       "run_at": "document_idle"

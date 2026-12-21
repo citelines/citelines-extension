@@ -1,9 +1,52 @@
 // Pure helper functions with no dependencies on state or globals
 
+// True inside a YouTube embedded player (youtube.com/embed/...)
+export function isEmbed() {
+  return window.location.pathname.startsWith('/embed/');
+}
+
+// Where Citelines buttons and panels attach. In an embed, YouTube's controls
+// cover the player, so our UI lives outside <body> where nothing overlaps it.
+export function getButtonHost() {
+  if (!isEmbed()) return document.querySelector('#movie_player');
+  return document.querySelector('.citelines-timeline .citelines-right');
+}
+
+export function getPanelHost() {
+  return isEmbed() ? document.documentElement : document.querySelector('#movie_player');
+}
+
 // Get video ID from URL
 export function getVideoId() {
+  if (isEmbed()) {
+    // Playlist and live-stream embeds (/embed/videoseries, /embed/live_stream) carry no ID
+    const id = window.location.pathname.split('/')[2];
+    return /^[\w-]{11}$/.test(id) && id !== 'videoseries' ? id : null;
+  }
   const urlParams = new URLSearchParams(window.location.search);
   return urlParams.get('v');
+}
+
+// The video's own YouTube page, at the current playback position
+export function getWatchUrl() {
+  const time = Math.floor(document.querySelector('video')?.currentTime || 0);
+  return `https://www.youtube.com/watch?v=${getVideoId()}&t=${time}s`;
+}
+
+// Embed-only note linking to the video's YouTube page
+export function createLiteNote() {
+  const link = document.createElement('a');
+  link.className = 'citelines-lite-note';
+  link.textContent = 'Lite version \u00b7 Full features on YouTube \u2197';
+  link.title = "You're viewing the Lite version of Citelines in an embedded video. Visit the video's YouTube page for full Citelines features.";
+  link.href = getWatchUrl();
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.addEventListener('click', (e) => {
+    e.stopPropagation(); // don't trigger whatever the note sits in
+    link.href = getWatchUrl();
+  });
+  return link;
 }
 
 // Format seconds to MM:SS or HH:MM:SS
