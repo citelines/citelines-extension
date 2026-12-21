@@ -18,6 +18,7 @@ Pilot browser: Chrome; Pilot player: YouTube.com
   - **Teal** = yours
   - **Grey** = other users'
   - **Orange** = the video's creator
+- **Embedded videos** — a read-only Lite version shows citations on YouTube videos embedded in other websites
 - **Bibliography sidebar** — browse and filter (All / Mine / Others / Creator) citations
 - **Citation types** — basic notes, YouTube videos, movies, articles with structured fields
 - **Modify citations** — edit your own citations, report or suggest edits on others'
